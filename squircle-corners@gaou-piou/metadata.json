@@ -1,0 +1,9 @@
+{
+  "uuid": "squircle-corners@gaou-piou",
+  "name": "Squircle Corners",
+  "description": "Squircle (superellipse) window corners with a matching shadow, for every app. The corner is drawn by a shader on the window's own surface, so effects on the window (Compiz windows effect's wobbly windows) bend the rounded window instead of cutting it. The theme's own border and edge colours follow the new corner.",
+  "shell-version": ["51"],
+  "url": "https://github.com/gaou-piou/squircle-corners",
+  "settings-schema": "org.gnome.shell.extensions.squircle-corners",
+  "version-name": "1"
+}

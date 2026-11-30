@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.squircle-corners" path="/org/gnome/shell/extensions/squircle-corners/">
+    <key name="radius" type="d">
+      <default>18</default>
+      <summary>Corner radius</summary>
+      <description>The corner's size in px, as Rounded Window Corners Reborn counts it: with smoothing the curve runs further along the edges (radius × (smoothing × 10 + 2) / 2).</description>
+    </key>
+    <key name="smoothing" type="d">
+      <default>1.0</default>
+      <summary>Corner smoothing</summary>
+      <description>0 is a circular arc, 1 a squircle (a superellipse of exponent 12).</description>
+    </key>
+    <key name="border-width" type="d">
+      <default>1</default>
+      <summary>Outline width</summary>
+      <description>An outline inside the window's edge, in the window's own colour made lighter (dark windows) or darker (light ones). 0: none.</description>
+    </key>
+    <key name="border-strength" type="d">
+      <default>0.10</default>
+      <summary>Outline strength</summary>
+      <description>How far the outline's colour moves from the window's towards white or black (0 to 1).</description>
+    </key>
+    <key name="shadow" type="b">
+      <default>true</default>
+      <summary>Shadow in the corner's shape</summary>
+      <description>Replace the window's own shadow by one in the shape of the corner, where the app leaves room round its window for a shadow (GTK, Chromium, Electron, Firefox do).</description>
+    </key>
+    <key name="focused-shadow-offset" type="d"><default>4</default><summary>Focused window: shadow vertical offset</summary></key>
+    <key name="focused-shadow-blur" type="d"><default>28</default><summary>Focused window: shadow blur</summary></key>
+    <key name="focused-shadow-spread" type="d"><default>4</default><summary>Focused window: shadow spread</summary></key>
+    <key name="focused-shadow-opacity" type="d"><default>60</default><summary>Focused window: shadow opacity (%)</summary></key>
+    <key name="unfocused-shadow-offset" type="d"><default>2</default><summary>Unfocused window: shadow vertical offset</summary></key>
+    <key name="unfocused-shadow-blur" type="d"><default>12</default><summary>Unfocused window: shadow blur</summary></key>
+    <key name="unfocused-shadow-spread" type="d"><default>-1</default><summary>Unfocused window: shadow spread</summary></key>
+    <key name="unfocused-shadow-opacity" type="d"><default>65</default><summary>Unfocused window: shadow opacity (%)</summary></key>
+    <key name="excluded-apps" type="as">
+      <default>[]</default>
+      <summary>Excluded apps</summary>
+      <description>WM classes or app ids of windows to leave as they are.</description>
+    </key>
+  </schema>
+</schemalist>
