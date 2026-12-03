@@ -127,22 +127,47 @@ float a = clamp(0.5 - sd, 0.0, 1.0);
 // theme's own rounding) further along: a fixed point along the edge carried whatever was there (a
 // red close button on hover) all round the corner
 if (inCorner && a > 0.0 && sd > -sweepDepth) {
-    vec2 outward = normalize(p - c0);
     float depth = -sd;
-    float band = 1.0 - smoothstep(1.5, 3.0, depth);
-    float missing = max(1.0 - win.a, max(
-        1.0 - texture2D(cogl_sampler0, (p + outward * 1.0) * pixelStep).a,
-        1.0 - texture2D(cogl_sampler0, (p + outward * 2.5) * pixelStep).a));
-    float w = max(band, clamp(missing * 2.0, 0.0, 1.0)) * (1.0 - smoothstep(sweepDepth - 2.0, sweepDepth, depth));
+    // the squircle's normal here (the sdf's gradient) and the nearest point of its edge
+    vec2 q0 = abs(p - c0);
+    float m0 = max(max(q0.x, q0.y), 0.001);
+    vec2 nrm = normalize(vec2(-sx * pow(q0.x / m0, exponent - 1.0), -sy * pow(q0.y / m0, exponent - 1.0)) + vec2(0.00001));
+    vec2 e = p - nrm * sd;
+    vec2 tng = vec2(-nrm.y, nrm.x);
+    // how deep inside the squircle the client's own corner starts (its first opaque pixel along the
+    // normal), averaged over three points 1px apart along the edge: a client's aliased corner (Firefox's
+    // rounded bottom corners) is not copied step by step
+    float tc = 0.0;
+    for (int k = -1; k <= 1; k++) {
+        vec2 start = e + tng * float(k);
+        float t = sweepDepth;
+        for (int j = 0; j < 8; j++) {
+            if (texture2D(cogl_sampler0, (start - nrm * (float(j) + 0.5)) * pixelStep).a >= 0.5) {
+                t = float(j);
+                break;
+            }
+        }
+        tc += t / 3.0;
+    }
+    // the band: from the edge through where the client's corner starts and its outline (1.5px more),
+    // then fading out over 1.5px, never past sweepDepth
+    float w = (1.0 - smoothstep(tc + 1.5, tc + 3.0, depth)) * (1.0 - smoothstep(sweepDepth - 2.0, sweepDepth, depth));
     if (w > 0.0) {
-        float d = max(depth, 0.5);
         float edgeX = sx > 0.0 ? bb.x : bb.z;
         float edgeY = sy > 0.0 ? bb.y : bb.w;
         // level with the pixel, at least sweep px from the corner along that edge
         float alongY = edgeY + sy * max(abs(p.y - edgeY), sweep);
         float alongX = edgeX + sx * max(abs(p.x - edgeX), sweep);
-        vec4 fromSide = texture2D(cogl_sampler0, vec2(edgeX + sx * d, alongY) * pixelStep);
-        vec4 fromTop = texture2D(cogl_sampler0, vec2(alongX, edgeY + sy * d) * pixelStep);
+        // the edge's profile averaged over the pixel's own width across the curve (4 taps): one sample
+        // at the pixel's depth turned a thin edge line (Firefox's, GTK's outer row) into dashes, the
+        // depth changing by less than a pixel from one pixel of the curve to the next
+        vec4 fromSide = vec4(0.0);
+        vec4 fromTop = vec4(0.0);
+        for (int i = 0; i < 4; i++) {
+            float di = clamp(depth + (float(i) - 1.5) * 0.25, 0.5, sweepDepth);
+            fromSide += 0.25 * texture2D(cogl_sampler0, vec2(edgeX + sx * di, alongY) * pixelStep);
+            fromTop += 0.25 * texture2D(cogl_sampler0, vec2(alongX, edgeY + sy * di) * pixelStep);
+        }
         vec2 q = abs(p - c0);
         float qy = pow(q.y / max(q.x, q.y), exponent);
         float qx = pow(q.x / max(q.x, q.y), exponent);
