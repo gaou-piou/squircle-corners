@@ -115,28 +115,39 @@ float sd = sdf(p, bb, cr, exponent);
 float a = clamp(0.5 - sd, 0.0, 1.0);
 // The client rounds its window itself (the theme's border-radius, a circle, with the theme's border
 // along it): inside the squircle but outside that circle there is only the client's shadow, and the
-// theme's border would draw a second, round outline inside ours. In the corner squares those pixels,
-// and only those (the outer 2px, no window there, or the theme's outline: a transparent pixel 1-2px
-// further out), take
-// the pixel at the same depth of the straight edges next to the corner (sweep px along them, past any
-// theme's radius): the outline and edge colour follow the squircle, and the window's content (a status
-// bar's text in the corner) is left alone
+// theme's border would draw a second, round outline inside ours. In the corner squares the window's
+// outer band takes the pixel at the same depth of the straight edges next to the corner, so the
+// outline and edge colours follow the squircle:
+// - the outer 2px always (where the theme's corner is squarer than the squircle, a 12px circle, the
+//   squircle cuts the theme's border off: it is put back here, in its own colour), fading out to 3px;
+// - deeper, only as far as there is no window, or the theme's outline (transparent 1-2px further out),
+//   so the window's content (a status bar's text in the corner) is left alone.
+// Blended by those weights, not switched per pixel (that left steps along the inner side). Each
+// pixel reads the edges level with itself, and only near the corner (closer than sweep px, inside any
+// theme's own rounding) further along: a fixed point along the edge carried whatever was there (a
+// red close button on hover) all round the corner
 if (inCorner && a > 0.0 && sd > -sweepDepth) {
     vec2 outward = normalize(p - c0);
-    // the outer 2px always: where the theme's corner is squarer than the squircle (a 12px circle), the
-    // squircle cuts its border off, and it is put back here, in the theme's own colour
-    bool themeEdge = sd > -2.0 || win.a < 0.95 ||
-        texture2D(cogl_sampler0, (p + outward * 1.0) * pixelStep).a < 0.5 ||
-        texture2D(cogl_sampler0, (p + outward * 2.5) * pixelStep).a < 0.5;
-    if (themeEdge) {
-        float d = max(-sd, 0.5);
-        vec4 fromSide = texture2D(cogl_sampler0, vec2((sx > 0.0 ? bb.x : bb.z) + sx * d, ay) * pixelStep);
-        vec4 fromTop = texture2D(cogl_sampler0, vec2(ax, (sy > 0.0 ? bb.y : bb.w) + sy * d) * pixelStep);
+    float depth = -sd;
+    float band = 1.0 - smoothstep(1.5, 3.0, depth);
+    float missing = max(1.0 - win.a, max(
+        1.0 - texture2D(cogl_sampler0, (p + outward * 1.0) * pixelStep).a,
+        1.0 - texture2D(cogl_sampler0, (p + outward * 2.5) * pixelStep).a));
+    float w = max(band, clamp(missing * 2.0, 0.0, 1.0)) * (1.0 - smoothstep(sweepDepth - 2.0, sweepDepth, depth));
+    if (w > 0.0) {
+        float d = max(depth, 0.5);
+        float edgeX = sx > 0.0 ? bb.x : bb.z;
+        float edgeY = sy > 0.0 ? bb.y : bb.w;
+        // level with the pixel, at least sweep px from the corner along that edge
+        float alongY = edgeY + sy * max(abs(p.y - edgeY), sweep);
+        float alongX = edgeX + sx * max(abs(p.x - edgeX), sweep);
+        vec4 fromSide = texture2D(cogl_sampler0, vec2(edgeX + sx * d, alongY) * pixelStep);
+        vec4 fromTop = texture2D(cogl_sampler0, vec2(alongX, edgeY + sy * d) * pixelStep);
         vec2 q = abs(p - c0);
         float qy = pow(q.y / max(q.x, q.y), exponent);
         float qx = pow(q.x / max(q.x, q.y), exponent);
         // nearer the top/bottom edge: that edge's profile, nearer the side: the side's
-        win = mix(fromSide, fromTop, qy / (qy + qx));
+        win = mix(win, mix(fromSide, fromTop, qy / (qy + qx)), w);
     }
 }
 float srcA = win.a;
@@ -151,7 +162,9 @@ if (shadowOn > 0.5 && room >= minShadowRoom) {
     float sh = shadow.w / (1.0 + exp(1.702 * s / sigma));
     float edge = min(min(p.x, p.y), min(bufferSize.x - p.x, bufferSize.y - p.y));
     sh *= smoothstep(0.0, 6.0, edge);
-    cogl_color_out = win * a + vec4(0.0, 0.0, 0.0, sh) * (1.0 - a);
+    // the window over the shadow (premultiplied "over"): a translucent edge pixel the client draws
+    // over its own shadow on the straight edges (GTK's outer row) has ours under it in the corners
+    cogl_color_out = win * a + vec4(0.0, 0.0, 0.0, sh) * (1.0 - win.a * a);
 } else {
     // no room for a shadow: cut the window's own pixels only, leave the client's shadow
     a = mix(1.0, a, own);
